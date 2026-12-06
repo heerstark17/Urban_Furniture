@@ -1,4 +1,5 @@
-const { pool } = require("../config/db");
+const { pool, withTransaction } = require("../config/db");
+const { parseId, parseDate, parseDecimal } = require("../utils/validation");
 const model = require("../models/paymentModel");
 const journalEntryModel = require("../models/journalEntryModel");
 const journalEntryService = require("./journalEntryService");
@@ -13,30 +14,11 @@ function fail(message, statusCode = 400) {
 }
 
 function id(value, label, required = false) {
-  if (value === undefined || value === null || value === "") {
-    if (required) fail(`${label} is required`);
-    return null;
-  }
-
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed <= 0) {
-    fail(`${label} must be a valid ID`);
-  }
-  return parsed;
-}
-
-function date(value, label) {
-  if (!value || Number.isNaN(Date.parse(value))) {
-    fail(`${label} is required and must be a valid date`);
-  }
-  return String(value).slice(0, 10);
+  return parseId(value, label, { required });
 }
 
 function amount(value) {
-  if (value === undefined || value === null || value === "" || !Number.isFinite(Number(value)) || Number(value) <= 0) {
-    fail("Payment amount must be greater than zero");
-  }
-  return Number(value);
+  return parseDecimal(value, "Payment amount", { min: 0.01, max: 999999999999.99 });
 }
 
 function normalizePayment(data = {}, actorId) {
@@ -67,7 +49,7 @@ function normalizePayment(data = {}, actorId) {
     invoiceId,
     vendorId: id(data.vendorId, "Vendor", Boolean(billId)),
     billId,
-    paymentDate: date(
+    paymentDate: parseDate(
       data.paymentDate ?? new Date().toISOString().slice(0, 10),
       "Payment date",
     ),
@@ -102,9 +84,9 @@ async function validatePayment(data, excludePaymentId, db) {
     const paidTotal = Number(
       await model.getPostedTotalForInvoice(data.invoiceId, excludePaymentId, db),
     );
-    const outstanding = Number(invoice.grand_total) - paidTotal;
+    const outstanding = Math.round(Number(invoice.grand_total) * 100) - Math.round(paidTotal * 100);
     if (outstanding <= 0) fail("Customer invoice has no outstanding amount");
-    if (data.amount > outstanding) {
+    if (Math.round(data.amount * 100) > outstanding) {
       fail("Payment amount cannot exceed the invoice outstanding amount");
     }
     return;
@@ -125,9 +107,9 @@ async function validatePayment(data, excludePaymentId, db) {
   const paidTotal = Number(
     await model.getPostedTotalForBill(data.billId, excludePaymentId, db),
   );
-  const outstanding = Number(bill.grand_total) - paidTotal;
+  const outstanding = Math.round(Number(bill.grand_total) * 100) - Math.round(paidTotal * 100);
   if (outstanding <= 0) fail("Vendor bill has no outstanding amount");
-  if (data.amount > outstanding) {
+  if (Math.round(data.amount * 100) > outstanding) {
     fail("Payment amount cannot exceed the vendor bill outstanding amount");
   }
 }
@@ -274,11 +256,14 @@ async function createPaymentJournalEntry(payment, data, client) {
 }
 
 async function deletePayment(paymentId) {
-  const payment = await getPayment(paymentId);
-  if (isPostedPayment(payment)) {
-    fail("Posted payments cannot be deleted", 409);
-  }
-  return model.remove(paymentId);
+  return withTransaction(async (client) => {
+    const payment = await model.getForUpdate(paymentId, client);
+    if (!payment) fail("Payment not found", 404);
+    if (isPostedPayment(payment)) {
+      fail("Posted payments cannot be deleted", 409);
+    }
+    return model.remove(paymentId, client);
+  });
 }
 
 module.exports = {

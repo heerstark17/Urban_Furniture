@@ -80,8 +80,8 @@ async function update(id, data, db = pool) {
   ).rows[0];
 }
 
-async function remove(id) {
-  return (await pool.query("DELETE FROM payments WHERE id = $1 RETURNING *", [id])).rows[0];
+async function remove(id, db = pool) {
+  return (await db.query("DELETE FROM payments WHERE id = $1 RETURNING *", [id])).rows[0];
 }
 
 async function getInvoiceForUpdate(id, db) {
