@@ -10,55 +10,50 @@ function parseId(value) {
   return id;
 }
 
-function writeError(res, error) {
-  res.status(error.statusCode || (error.code === "23505" ? 409 : 400)).json({
-    message:
-      error.code === "23505"
-        ? "Payment number already exists"
-        : error.message,
-  });
+function writeError(next, error) {
+  next(error);
 }
 
-async function list(req, res) {
+async function list(req, res, next) {
   try {
     res.json(await service.getPayments(req.user.role === "contact" ? req.user.contact_id : null));
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
 
-async function get(req, res) {
+async function get(req, res, next) {
   try {
     res.json(await service.getPayment(parseId(req.params.id), req.user.role === "contact" ? req.user.contact_id : null));
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
 
-async function create(req, res) {
+async function create(req, res, next) {
   try {
-    res.status(201).json(await service.createPayment(req.body, req.user.id));
+    res.status(201).json(await service.createPayment(req.body, req.user.id, req.user));
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
 
-async function update(req, res) {
+async function update(req, res, next) {
   try {
     res.json(await service.updatePayment(parseId(req.params.id), req.body, req.user.id));
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
 
-async function remove(req, res) {
+async function remove(req, res, next) {
   try {
     res.json({
       message: "Payment deleted successfully",
       payment: await service.deletePayment(parseId(req.params.id)),
     });
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
 

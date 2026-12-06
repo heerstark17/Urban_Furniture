@@ -9,40 +9,33 @@ function parseId(value, label) {
   }
   return id;
 }
-function writeError(res, error) {
-  res
-    .status(error.statusCode || (error.code === "23505" ? 409 : 400))
-    .json({
-      message:
-        error.code === "23505"
-          ? "Sales order number already exists"
-          : error.message,
-    });
+function writeError(next, error) {
+  next(error);
 }
-async function list(req, res) {
+async function list(req, res, next) {
   try {
     res.json(await service.getSalesOrders(req.user.role === "contact" ? req.user.contact_id : null));
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
-async function get(req, res) {
+async function get(req, res, next) {
   try {
     res.json(
       await service.getSalesOrder(parseId(req.params.id, "sales order"), req.user.role === "contact" ? req.user.contact_id : null),
     );
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
-async function create(req, res) {
+async function create(req, res, next) {
   try {
     res.status(201).json(await service.createSalesOrder(req.body, req.user.id));
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
-async function update(req, res) {
+async function update(req, res, next) {
   try {
     res.json(
       await service.updateSalesOrder(
@@ -52,10 +45,10 @@ async function update(req, res) {
       ),
     );
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
-async function remove(req, res) {
+async function remove(req, res, next) {
   try {
     res.json({
       message: "Sales order deleted successfully",
@@ -64,19 +57,19 @@ async function remove(req, res) {
       ),
     });
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
-async function listLines(req, res) {
+async function listLines(req, res, next) {
   try {
     res.json(
       await service.getLines(parseId(req.params.salesOrderId, "sales order"), req.user.role === "contact" ? req.user.contact_id : null),
     );
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
-async function getLine(req, res) {
+async function getLine(req, res, next) {
   try {
     res.json(
       await service.getLine(
@@ -86,10 +79,10 @@ async function getLine(req, res) {
       ),
     );
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
-async function createLine(req, res) {
+async function createLine(req, res, next) {
   try {
     res
       .status(201)
@@ -100,10 +93,10 @@ async function createLine(req, res) {
         ),
       );
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
-async function updateLine(req, res) {
+async function updateLine(req, res, next) {
   try {
     res.json(
       await service.updateLine(
@@ -113,10 +106,10 @@ async function updateLine(req, res) {
       ),
     );
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
-async function removeLine(req, res) {
+async function removeLine(req, res, next) {
   try {
     res.json({
       message: "Sales order line deleted successfully",
@@ -126,10 +119,10 @@ async function removeLine(req, res) {
       ),
     });
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
-async function convertToInvoice(req, res) {
+async function convertToInvoice(req, res, next) {
   try {
     res
       .status(201)
@@ -137,7 +130,7 @@ async function convertToInvoice(req, res) {
         await service.convertToInvoice(parseId(req.params.id, "sales order"), req.user.id),
       );
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
 module.exports = {

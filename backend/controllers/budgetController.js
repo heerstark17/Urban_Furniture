@@ -1,62 +1,53 @@
 const service = require("../services/budgetService");
+const { badRequest } = require("../utils/httpError");
+
 function parseId(value) {
   const id = Number(value);
-  if (!Number.isInteger(id) || id <= 0) throw new Error("Invalid budget ID");
+  if (!Number.isInteger(id) || id <= 0) throw badRequest("Invalid budget ID");
   return id;
 }
-function status(error) {
-  return error.message === "Budget not found" ? 404 : 400;
-}
-async function list(req, res) {
+
+async function list(req, res, next) {
   try {
     res.json(await service.getBudgets());
   } catch (error) {
-    res.status(500).json({ message: "Unable to retrieve budgets" });
+    next(error);
   }
 }
-async function get(req, res) {
+
+async function get(req, res, next) {
   try {
     res.json(await service.getBudget(parseId(req.params.id)));
   } catch (error) {
-    res.status(status(error)).json({ message: error.message });
+    next(error);
   }
 }
-async function create(req, res) {
+
+async function create(req, res, next) {
   try {
-    res.status(201).json(await service.createBudget(req.body));
+    res.status(201).json(await service.createBudget(req.body, req.user.id));
   } catch (error) {
-    res
-      .status(error.code === "23505" ? 409 : 400)
-      .json({
-        message:
-          error.code === "23505"
-            ? "Budget revision relationship already exists"
-            : error.message,
-      });
+    next(error);
   }
 }
-async function update(req, res) {
+
+async function update(req, res, next) {
   try {
-    res.json(await service.updateBudget(parseId(req.params.id), req.body));
+    res.json(await service.updateBudget(parseId(req.params.id), req.body, req.user.id));
   } catch (error) {
-    res
-      .status(error.code === "23505" ? 409 : status(error))
-      .json({
-        message:
-          error.code === "23505"
-            ? "Budget revision relationship already exists"
-            : error.message,
-      });
+    next(error);
   }
 }
-async function remove(req, res) {
+
+async function remove(req, res, next) {
   try {
     res.json({
       message: "Budget deleted successfully",
       budget: await service.deleteBudget(parseId(req.params.id)),
     });
   } catch (error) {
-    res.status(status(error)).json({ message: error.message });
+    next(error);
   }
 }
+
 module.exports = { list, get, create, update, remove };

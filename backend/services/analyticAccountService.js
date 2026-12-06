@@ -1,30 +1,47 @@
 const model = require("../models/analyticAccountModel");
-function normalise(data = {}) {
-  if (typeof data.name !== "string" || !data.name.trim())
-    throw new Error("Analytic account name is required");
-  if (!["income", "expense"].includes(data.analyticType))
-    throw new Error("Analytic type must be income or expense");
-  return { name: data.name.trim(), analyticType: data.analyticType };
+const { badRequest, notFound, conflict } = require("../utils/httpError");
+
+function normalize(data = {}) {
+  const name = String(data.name ?? "").trim();
+  const analyticType = String(data.analyticType ?? "").trim().toLowerCase();
+
+  if (!name) throw badRequest("Analytic account name is required", { code: "ANALYTIC_NAME_REQUIRED" });
+  if (name.length > 150) throw badRequest("Analytic account name must be 150 characters or fewer");
+  if (!["income", "expense"].includes(analyticType)) {
+    throw badRequest("Analytic type must be income or expense", { code: "INVALID_ANALYTIC_TYPE" });
+  }
+
+  return { name, analyticType };
 }
+
 async function getAnalyticAccounts() {
   return model.getAll();
 }
+
 async function getAnalyticAccount(id) {
   const item = await model.getById(id);
-  if (!item) throw new Error("Analytic account not found");
+  if (!item) throw notFound("Analytic account not found", { code: "ANALYTIC_NOT_FOUND" });
   return item;
 }
+
 async function createAnalyticAccount(data) {
-  return model.create(normalise(data));
+  return model.create(normalize(data));
 }
+
 async function updateAnalyticAccount(id, data) {
-  await getAnalyticAccount(id);
-  return model.update(id, normalise(data));
+  const existing = await getAnalyticAccount(id);
+  return model.update(id, normalize({
+    name: data.name ?? existing.name,
+    analyticType: data.analyticType ?? existing.analytic_type,
+  }));
 }
+
 async function deleteAnalyticAccount(id) {
-  await getAnalyticAccount(id);
+  const item = await getAnalyticAccount(id);
+  if (!item.is_active) throw conflict("Analytic account is already inactive");
   return model.deactivate(id);
 }
+
 module.exports = {
   getAnalyticAccounts,
   getAnalyticAccount,

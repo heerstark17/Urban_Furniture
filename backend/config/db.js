@@ -1,20 +1,42 @@
 require("dotenv").config();
 
-const { Pool } = require("pg");
+const { Pool, types } = require("pg");
+
+// SQL DATE columns are calendar dates, not instants. Returning them as plain
+// YYYY-MM-DD strings keeps them from drifting across server/browser timezones.
+types.setTypeParser(1082, (value) => value);
+
+if (!process.env.DATABASE_URL) {
+  throw new Error("DATABASE_URL must be configured");
+}
 
 const pool = new Pool({
-    connectionString: process.env.DATABASE_URL
+  connectionString: process.env.DATABASE_URL,
+  max: Number(process.env.DB_POOL_MAX || 10),
+  idleTimeoutMillis: 30_000,
+  connectionTimeoutMillis: 5_000,
+  application_name: "urban-furniture-api",
 });
 
-const connectDB = async () => {
+pool.on("error", (error) => {
+  console.error("[db] unexpected idle client error:", error.message);
+});
+
+async function connectDB({ retries = 5, delayMs = 1_000 } = {}) {
+  for (let attempt = 1; attempt <= retries; attempt += 1) {
     try {
-        await pool.query("SELECT 1");
-        console.log("PostgreSQL connected");
+      await pool.query("SELECT 1");
+      console.log("PostgreSQL connected");
+      return;
     } catch (error) {
-        console.error("PostgreSQL connection failed:", error.message);
-        process.exit(1);
+      if (attempt === retries) {
+        throw new Error(`PostgreSQL connection failed: ${error.message}`, { cause: error });
+      }
+      console.warn(`[db] connection attempt ${attempt} failed, retrying...`);
+      await new Promise((resolve) => setTimeout(resolve, delayMs * attempt));
     }
-};
+  }
+}
 
 async function withTransaction(handler) {
   const client = await pool.connect();
@@ -36,7 +58,7 @@ async function withTransaction(handler) {
 }
 
 module.exports = {
-    withTransaction,
-    pool,
-    connectDB
+  pool,
+  connectDB,
+  withTransaction,
 };

@@ -1,75 +1,55 @@
 const service = require("../services/budgetLineService");
+const { badRequest } = require("../utils/httpError");
+
 function parseId(value, label) {
   const id = Number(value);
-  if (!Number.isInteger(id) || id <= 0) throw new Error(`Invalid ${label} ID`);
+  if (!Number.isInteger(id) || id <= 0) throw badRequest(`Invalid ${label} ID`);
   return id;
 }
-function status(error) {
-  return ["Budget not found", "Budget line not found for this budget"].includes(
-    error.message,
-  )
-    ? 404
-    : 400;
-}
-function writeError(res, error) {
-  res
-    .status(error.code === "23505" ? 409 : status(error))
-    .json({
-      message:
-        error.code === "23505"
-          ? "A budget line already exists for this analytic account"
-          : error.message,
-    });
-}
-async function list(req, res) {
+
+async function list(req, res, next) {
   try {
     res.json(await service.getLines(parseId(req.params.budgetId, "budget")));
   } catch (error) {
-    writeError(res, error);
+    next(error);
   }
 }
-async function get(req, res) {
+
+async function get(req, res, next) {
   try {
-    res.json(
-      await service.getLine(
-        parseId(req.params.budgetId, "budget"),
-        parseId(req.params.id, "budget line"),
-      ),
-    );
+    res.json(await service.getLine(
+      parseId(req.params.budgetId, "budget"),
+      parseId(req.params.id, "budget line"),
+    ));
   } catch (error) {
-    writeError(res, error);
+    next(error);
   }
 }
-async function create(req, res) {
+
+async function create(req, res, next) {
   try {
-    res
-      .status(201)
-      .json(
-        await service.createLine(
-          parseId(req.params.budgetId, "budget"),
-          req.body,
-          req.user.id,
-        ),
-      );
+    res.status(201).json(await service.createLine(
+      parseId(req.params.budgetId, "budget"),
+      req.body,
+    ));
   } catch (error) {
-    writeError(res, error);
+    next(error);
   }
 }
-async function update(req, res) {
+
+async function update(req, res, next) {
   try {
-    res.json(
-      await service.updateLine(
-        parseId(req.params.budgetId, "budget"),
-        parseId(req.params.id, "budget line"),
-        req.body,
-        req.user.id,
-      ),
-    );
+    res.json(await service.updateLine(
+      parseId(req.params.budgetId, "budget"),
+      parseId(req.params.id, "budget line"),
+      req.body,
+    ));
   } catch (error) {
-    writeError(res, error);
+    next(error);
   }
 }
-async function remove(req, res) {
+
+async function remove(req, res, next) {
   try {
     res.json({
       message: "Budget line deleted successfully",
@@ -79,7 +59,8 @@ async function remove(req, res) {
       ),
     });
   } catch (error) {
-    writeError(res, error);
+    next(error);
   }
 }
+
 module.exports = { list, get, create, update, remove };

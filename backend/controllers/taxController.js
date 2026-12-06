@@ -4,37 +4,25 @@ function parseId(id) {
     const parsedId = Number(id);
 
     if (!Number.isInteger(parsedId) || parsedId <= 0) {
-        throw new Error("Invalid tax ID");
+        const error = new Error("Invalid tax ID");
+        error.statusCode = 400;
+        throw error;
     }
 
     return parsedId;
 }
 
-function sendWriteError(res, error) {
-    if (error.code === "23505") {
-        return res.status(409).json({
-            message: "Tax name already exists"
-        });
-    }
-
-    return res.status(400).json({
-        message: error.message
-    });
-}
-
-async function getTaxes(req, res) {
+async function getTaxes(req, res, next) {
     try {
         const taxes = await taxService.getTaxes();
 
         res.status(200).json(taxes);
     } catch (error) {
-        res.status(500).json({
-            message: error.message
-        });
+        next(error);
     }
 }
 
-async function getTax(req, res) {
+async function getTax(req, res, next) {
     try {
         const id = parseId(req.params.id);
 
@@ -42,35 +30,21 @@ async function getTax(req, res) {
 
         res.status(200).json(tax);
     } catch (error) {
-        if (error.message === "Invalid tax ID") {
-            return res.status(400).json({
-                message: error.message
-            });
-        }
-
-        if (error.message === "Tax not found") {
-            return res.status(404).json({
-                message: error.message
-            });
-        }
-
-        res.status(500).json({
-            message: error.message
-        });
+        next(error);
     }
 }
 
-async function createTax(req, res) {
+async function createTax(req, res, next) {
     try {
         const tax = await taxService.createTax(req.body);
 
         res.status(201).json(tax);
     } catch (error) {
-        sendWriteError(res, error);
+        next(error);
     }
 }
 
-async function updateTax(req, res) {
+async function updateTax(req, res, next) {
     try {
         const id = parseId(req.params.id);
 
@@ -81,23 +55,11 @@ async function updateTax(req, res) {
 
         res.status(200).json(tax);
     } catch (error) {
-        if (error.message === "Invalid tax ID") {
-            return res.status(400).json({
-                message: error.message
-            });
-        }
-
-        if (error.message === "Tax not found") {
-            return res.status(404).json({
-                message: error.message
-            });
-        }
-
-        sendWriteError(res, error);
+        next(error);
     }
 }
 
-async function deleteTax(req, res) {
+async function deleteTax(req, res, next) {
     try {
         const id = parseId(req.params.id);
 
@@ -108,21 +70,7 @@ async function deleteTax(req, res) {
             tax
         });
     } catch (error) {
-        if (error.message === "Invalid tax ID") {
-            return res.status(400).json({
-                message: error.message
-            });
-        }
-
-        if (error.message === "Tax not found") {
-            return res.status(404).json({
-                message: error.message
-            });
-        }
-
-        res.status(500).json({
-            message: error.message
-        });
+        next(error);
     }
 }
 

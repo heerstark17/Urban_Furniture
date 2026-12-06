@@ -8,7 +8,7 @@ const { mock } = require('node:test');
 afterEach(() => mock.restoreAll());
 after(() => pool.end());
 
-const payment = { paymentNumber: 'TEST', invoiceId: 1, customerId: 1, direction: 'in', method: 'bank', amount: 0.2, status: 'draft', paymentDate: '2026-12-06' };
+const payment = { paymentNumber: 'TEST', invoiceId: 1, method: 'bank', amount: 0.2, status: 'draft', paymentDate: '2026-12-06' };
 
 function database() {
   const queries = [];
@@ -71,7 +71,7 @@ test('accepts the exact remaining cents on a vendor bill', async () => {
   mock.method(model, 'getBillForUpdate', async () => ({ status: 'confirmed', vendor_id: 2, grand_total: '0.30' }));
   mock.method(model, 'getPostedTotalForBill', async () => '0.10');
   mock.method(model, 'create', async data => data);
-  const result = await service.createPayment({ ...payment, invoiceId: null, customerId: null, billId: 1, vendorId: 2, direction: 'out' }, 1);
+  const result = await service.createPayment({ ...payment, invoiceId: null, billId: 1 }, 1);
   assert.equal(result.amount, 0.2);
   assert.equal(result.direction, 'out');
 });

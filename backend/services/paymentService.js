@@ -1,6 +1,8 @@
 const { pool, withTransaction } = require("../config/db");
 const { parseId, parseDate, parseDecimal } = require("../utils/validation");
 const model = require("../models/paymentModel");
+const invoiceModel = require("../models/customerInvoiceModel");
+const billModel = require("../models/vendorBillModel");
 const journalEntryModel = require("../models/journalEntryModel");
 const journalEntryService = require("./journalEntryService");
 
@@ -45,9 +47,9 @@ function normalizePayment(data = {}, actorId) {
 
   return {
     paymentNumber: data.paymentNumber.trim(),
-    customerId: id(data.customerId, "Customer", Boolean(invoiceId)),
+    customerId: id(data.customerId, "Customer"),
     invoiceId,
-    vendorId: id(data.vendorId, "Vendor", Boolean(billId)),
+    vendorId: id(data.vendorId, "Vendor"),
     billId,
     paymentDate: parseDate(
       data.paymentDate ?? new Date().toISOString().slice(0, 10),
@@ -69,6 +71,7 @@ async function validatePayment(data, excludePaymentId, db) {
   }
 
   if (data.invoiceId) {
+    data.direction = data.direction || "in";
     if (data.direction !== "in") {
       fail("Customer invoice payments must use direction 'in'");
     }
@@ -77,6 +80,7 @@ async function validatePayment(data, excludePaymentId, db) {
     if (!invoice) fail("Customer invoice not found", 404);
     if (invoice.status === "cancelled") fail("Cancelled customer invoices cannot receive payments");
     if (invoice.status !== "confirmed") fail("Only confirmed customer invoices can receive payments");
+    data.customerId = data.customerId ?? invoice.customer_id;
     if (String(invoice.customer_id) !== String(data.customerId)) {
       fail("Payment customer must match the invoice customer");
     }
@@ -92,14 +96,16 @@ async function validatePayment(data, excludePaymentId, db) {
     return;
   }
 
-  if (data.direction !== "out") {
+  if (data.direction && data.direction !== "out") {
     fail("Vendor bill payments must use direction 'out'");
   }
+  data.direction = "out";
 
   const bill = await model.getBillForUpdate(data.billId, db);
   if (!bill) fail("Vendor bill not found", 404);
   if (bill.status === "cancelled") fail("Cancelled vendor bills cannot receive payments");
   if (bill.status !== "confirmed") fail("Only confirmed vendor bills can receive payments");
+  data.vendorId = data.vendorId ?? bill.vendor_id;
   if (String(bill.vendor_id) !== String(data.vendorId)) {
     fail("Payment vendor must match the vendor bill vendor");
   }
@@ -124,8 +130,23 @@ async function getPayment(paymentId, contactId) {
   return payment;
 }
 
-async function createPayment(data, actorId) {
+async function createPayment(data, actorId, actor = null) {
   data = normalizePayment(data, actorId);
+
+  if (actor?.role === "contact") {
+    const contactId = id(actor.contact_id, "Contact", true);
+    data.status = "posted";
+    if (data.invoiceId) {
+      data.direction = "in";
+      data.customerId = contactId;
+      data.vendorId = null;
+    } else {
+      data.direction = "out";
+      data.vendorId = contactId;
+      data.customerId = null;
+    }
+  }
+
   const client = await pool.connect();
 
   try {
@@ -134,6 +155,7 @@ async function createPayment(data, actorId) {
     const payment = await model.create(data, client);
     if (isPostedPayment(data)) {
       await createPaymentJournalEntry(payment, data, client);
+      await syncDocumentSettlement(data, client);
     }
     await client.query("COMMIT");
     return payment;
@@ -147,7 +169,6 @@ async function createPayment(data, actorId) {
 }
 
 async function updatePayment(paymentId, data, actorId) {
-  data = normalizePayment(data, actorId);
   const client = await pool.connect();
 
   try {
@@ -157,6 +178,27 @@ async function updatePayment(paymentId, data, actorId) {
     if (isPostedPayment(existing)) {
       fail("Posted payments cannot be modified", 409);
     }
+
+    let invoiceId = data.invoiceId === undefined ? existing.invoice_id : data.invoiceId;
+    let billId = data.billId === undefined ? existing.bill_id : data.billId;
+    if (data.invoiceId !== undefined && data.billId === undefined) billId = null;
+    if (data.billId !== undefined && data.invoiceId === undefined) invoiceId = null;
+
+    data = normalizePayment({
+      paymentNumber: data.paymentNumber ?? existing.payment_number,
+      invoiceId,
+      billId,
+      customerId: data.customerId ?? (invoiceId ? existing.customer_id : null),
+      vendorId: data.vendorId ?? (billId ? existing.vendor_id : null),
+      paymentDate: data.paymentDate ?? existing.payment_date,
+      direction: data.direction ?? existing.direction,
+      method: data.method ?? existing.method,
+      amount: data.amount ?? existing.amount,
+      reference: data.reference === undefined ? existing.reference : data.reference,
+      status: data.status ?? existing.status,
+      createdBy: existing.created_by ?? actorId,
+    }, existing.created_by ?? actorId);
+
     await validatePayment(data, existing.id, client);
     const payment = await model.update(paymentId, data, client);
     if (isPostedPayment(data)) {
@@ -164,6 +206,7 @@ async function updatePayment(paymentId, data, actorId) {
         fail("Payment already has a journal entry", 409);
       }
       await createPaymentJournalEntry(payment, data, client);
+      await syncDocumentSettlement(data, client);
     }
     await client.query("COMMIT");
     return payment;
@@ -181,6 +224,22 @@ function isPostedPayment(data) {
     (data.invoiceId ?? data.invoice_id) != null ||
     (data.billId ?? data.bill_id) != null
   );
+}
+
+/**
+ * Keep the settled document in sync with the sum of its posted payments so the
+ * invoice/bill reflects a paid amount and flips to the paid status once fully
+ * settled. Runs inside the payment transaction.
+ */
+async function syncDocumentSettlement(data, client) {
+  if (data.invoiceId) {
+    const paidTotal = await model.getPostedTotalForInvoice(data.invoiceId, null, client);
+    await invoiceModel.updatePaidAmount(data.invoiceId, paidTotal, client);
+    return;
+  }
+
+  const paidTotal = await model.getPostedTotalForBill(data.billId, null, client);
+  await billModel.updatePaidAmount(data.billId, paidTotal, client);
 }
 
 function translateJournalEntryConflict(error) {

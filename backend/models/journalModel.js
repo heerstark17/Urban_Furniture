@@ -14,7 +14,10 @@ async function getJournalById(id) {
     return (await pool.query(`${journalSelect} WHERE j.id = $1`, [id])).rows[0];
 }
 async function getActiveAccountById(id) {
-    return (await pool.query("SELECT id FROM chart_of_accounts WHERE id = $1 AND is_active = true", [id])).rows[0];
+    return (await pool.query(
+        "SELECT id, account_type, account_subtype FROM chart_of_accounts WHERE id = $1 AND is_active = true",
+        [id],
+    )).rows[0];
 }
 async function createJournal(data) {
     const result = await pool.query(`

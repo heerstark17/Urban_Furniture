@@ -397,23 +397,85 @@ INSERT INTO contacts (
     profile_image_url
 )
 SELECT
-    format('Demo Contact %s', to_char(series.number, 'FM000')),
-    CASE series.number % 3
-        WHEN 0 THEN 'customer'
-        WHEN 1 THEN 'vendor'
-        ELSE 'both'
-    END,
-    format('contact%3$s@example.com', series.number, '', to_char(series.number, 'FM000')),
-    '90000' || lpad(series.number::text, 5, '0'),
+    'Rahul Sharma',
+    'vendor',
+    'rahul.sharma@example.com',
+    '9876543213',
     'Ahmedabad',
     'Gujarat',
-    format('%06s', 380000 + series.number),
+    '380003',
     NULL
-FROM generate_series(1, 200) AS series(number)
 WHERE NOT EXISTS (
-    SELECT 1
-    FROM contacts c
-    WHERE c.email = format('contact%3$s@example.com', series.number, '', to_char(series.number, 'FM000'))
+    SELECT 1 FROM contacts WHERE email = 'rahul.sharma@example.com'
+);
+
+INSERT INTO contacts (
+    name,
+    contact_type,
+    email,
+    phone,
+    city,
+    state,
+    pincode,
+    profile_image_url
+)
+SELECT
+    'Ananya Desai',
+    'customer',
+    'ananya.desai@example.com',
+    '9876543214',
+    'Surat',
+    'Gujarat',
+    '395003',
+    NULL
+WHERE NOT EXISTS (
+    SELECT 1 FROM contacts WHERE email = 'ananya.desai@example.com'
+);
+
+INSERT INTO contacts (
+    name,
+    contact_type,
+    email,
+    phone,
+    city,
+    state,
+    pincode,
+    profile_image_url
+)
+SELECT
+    'Kaveri Interiors',
+    'both',
+    'kaveri.interiors@example.com',
+    '9876543215',
+    'Pune',
+    'Maharashtra',
+    '411001',
+    NULL
+WHERE NOT EXISTS (
+    SELECT 1 FROM contacts WHERE email = 'kaveri.interiors@example.com'
+);
+
+INSERT INTO contacts (
+    name,
+    contact_type,
+    email,
+    phone,
+    city,
+    state,
+    pincode,
+    profile_image_url
+)
+SELECT
+    'Woodcraft Supplies',
+    'vendor',
+    'woodcraft@example.com',
+    '9876543216',
+    'Bengaluru',
+    'Karnataka',
+    '560001',
+    NULL
+WHERE NOT EXISTS (
+    SELECT 1 FROM contacts WHERE email = 'woodcraft@example.com'
 );
 
 INSERT INTO users (
@@ -424,16 +486,24 @@ INSERT INTO users (
     role,
     contact_id
 )
-SELECT
-    'admin',
-    'Urban Furniture Admin',
-    'admin@urbanfurniture.local',
-    '$2b$10$t.qE2FPWMSKre8FUiSaNZO3M1kcPQBJgs663wiKtZqoi3JzMBAd2O',
-    'admin',
-    NULL
-WHERE NOT EXISTS (
-    SELECT 1 FROM users WHERE login_id = 'admin'
-);
+VALUES
+    (
+        'admin001',
+        'Aarav Mehta',
+        'admin001@urbanfurniture.local',
+        '$2b$10$CPJH167gznIGIYy8MMDgBu6yXU/UycWK.JVUrmWUrSmlBP4ssXhE2',
+        'admin',
+        NULL
+    ),
+    (
+        'accountant001',
+        'Priya Nair',
+        'accountant001@urbanfurniture.local',
+        '$2b$10$CPJH167gznIGIYy8MMDgBu6yXU/UycWK.JVUrmWUrSmlBP4ssXhE2',
+        'accountant',
+        NULL
+    )
+ON CONFLICT (login_id) DO NOTHING;
 
 INSERT INTO users (
     login_id,
@@ -444,91 +514,14 @@ INSERT INTO users (
     contact_id
 )
 SELECT
-    'accountant',
-    'Urban Furniture Accountant',
-    'accountant@urbanfurniture.local',
-    '$2b$10$I9RSDkXS4JFH28Lm2IJuz.XQij7vned3o3S5lK.6/hAKsaCvpUrrq',
-    'accountant',
-    NULL
-WHERE NOT EXISTS (
-    SELECT 1 FROM users WHERE login_id = 'accountant'
-);
-
-INSERT INTO users (
-    login_id,
-    full_name,
-    email,
-    password_hash,
-    role,
-    contact_id
-)
-SELECT
-    'contact',
-    'Nimesh Pathak (Customer)',
-    'nimesh@example.com',
-    '$2b$10$J8tZeEx1yDl5gHeOnOZWO.Y3.x07kEeDfzLu1imBzNyCPWt8rzukG',
+    'contact001',
+    c.name,
+    'contact001@example.com',
+    '$2b$10$CPJH167gznIGIYy8MMDgBu6yXU/UycWK.JVUrmWUrSmlBP4ssXhE2',
     'contact',
     c.id
 FROM contacts c
-WHERE c.email = 'nimesh@example.com'
-  AND NOT EXISTS (
-      SELECT 1 FROM users WHERE login_id = 'contact'
-  );
-
-INSERT INTO users (
-    login_id,
-    full_name,
-    email,
-    password_hash,
-    role,
-    contact_id
-)
-SELECT
-    format('admin%3$s', series.number, '', to_char(series.number, 'FM000')),
-    format('Demo Admin %s', to_char(series.number, 'FM000')),
-    format('admin%3$s@urbanfurniture.local', series.number, '', to_char(series.number, 'FM000')),
-    '$2b$10$t.qE2FPWMSKre8FUiSaNZO3M1kcPQBJgs663wiKtZqoi3JzMBAd2O',
-    'admin',
-    NULL
-FROM generate_series(1, 200) AS series(number)
-ON CONFLICT (login_id) DO NOTHING;
-
-INSERT INTO users (
-    login_id,
-    full_name,
-    email,
-    password_hash,
-    role,
-    contact_id
-)
-SELECT
-    format('accountant%3$s', series.number, '', to_char(series.number, 'FM000')),
-    format('Demo Accountant %s', to_char(series.number, 'FM000')),
-    format('accountant%3$s@urbanfurniture.local', series.number, '', to_char(series.number, 'FM000')),
-    '$2b$10$I9RSDkXS4JFH28Lm2IJuz.XQij7vned3o3S5lK.6/hAKsaCvpUrrq',
-    'accountant',
-    NULL
-FROM generate_series(1, 200) AS series(number)
-ON CONFLICT (login_id) DO NOTHING;
-
-INSERT INTO users (
-    login_id,
-    full_name,
-    email,
-    password_hash,
-    role,
-    contact_id
-)
-SELECT
-    format('contact%3$s', series.number, '', to_char(series.number, 'FM000')),
-    format('Demo Contact %s', to_char(series.number, 'FM000')),
-    format('contact%3$s@example.com', series.number, '', to_char(series.number, 'FM000')),
-    '$2b$10$J8tZeEx1yDl5gHeOnOZWO.Y3.x07kEeDfzLu1imBzNyCPWt8rzukG',
-    'contact',
-    c.id
-FROM generate_series(1, 200) AS series(number)
-JOIN contacts c
-    ON c.email = format('contact%3$s@example.com', series.number, '', to_char(series.number, 'FM000'))
+WHERE c.email = 'rahul.sharma@example.com'
 ON CONFLICT (login_id) DO NOTHING;
 
 COMMIT;

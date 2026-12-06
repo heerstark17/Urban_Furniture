@@ -1,101 +1,83 @@
 const productModel = require("../models/productModel");
+const { badRequest, notFound, conflict } = require("../utils/httpError");
 
 const PRODUCT_TYPES = ["goods", "service", "combo"];
 
-function validateProduct(data) {
-    if (!data.name || data.name.trim() === "") {
-        throw new Error("Product name is required");
-    }
+function money(value, label) {
+  if (value === undefined || value === null || value === "") {
+    throw badRequest(`${label} is required`, { code: "PRODUCT_PRICE_REQUIRED" });
+  }
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) throw badRequest(`${label} must be a number`);
+  if (parsed < 0) throw badRequest(`${label} cannot be negative`);
+  return Number(parsed.toFixed(2));
+}
 
-    if (!data.productType) {
-        throw new Error("Product type is required");
-    }
+function normalizeProduct(data = {}) {
+  const name = String(data.name ?? "").trim();
+  const productType = String(data.productType ?? "").trim().toLowerCase();
 
-    if (!PRODUCT_TYPES.includes(data.productType)) {
-        throw new Error(
-            "Product type must be goods, service, or combo"
-        );
-    }
+  if (!name) throw badRequest("Product name is required", { code: "PRODUCT_NAME_REQUIRED" });
+  if (name.length > 150) throw badRequest("Product name must be 150 characters or fewer");
+  if (!PRODUCT_TYPES.includes(productType)) {
+    throw badRequest("Product type must be goods, service, or combo", { code: "INVALID_PRODUCT_TYPE" });
+  }
 
-    if (
-        data.salesPrice === undefined ||
-        data.salesPrice === null ||
-        data.salesPrice === ""
-    ) {
-        throw new Error("Sales price is required");
-    }
-
-    if (Number.isNaN(Number(data.salesPrice))) {
-        throw new Error("Sales price must be a number");
-    }
-
-    if (Number(data.salesPrice) < 0) {
-        throw new Error("Sales price cannot be negative");
-    }
-
-    if (
-        data.purchasePrice === undefined ||
-        data.purchasePrice === null ||
-        data.purchasePrice === ""
-    ) {
-        throw new Error("Purchase price is required");
-    }
-
-    if (Number.isNaN(Number(data.purchasePrice))) {
-        throw new Error("Purchase price must be a number");
-    }
-
-    if (Number(data.purchasePrice) < 0) {
-        throw new Error("Purchase price cannot be negative");
-    }
+  return {
+    name,
+    productType,
+    category: data.category === undefined || data.category === null || String(data.category).trim() === ""
+      ? null
+      : String(data.category).trim(),
+    salesPrice: money(data.salesPrice, "Sales price"),
+    purchasePrice: money(data.purchasePrice, "Purchase price"),
+    imageUrl: data.imageUrl === undefined || data.imageUrl === null || String(data.imageUrl).trim() === ""
+      ? null
+      : String(data.imageUrl).trim(),
+  };
 }
 
 async function getProducts() {
-    return await productModel.getAllProducts();
+  return productModel.getAllProducts();
 }
 
 async function getProduct(id) {
-    const product = await productModel.getProductById(id);
+  const product = await productModel.getProductById(id);
+  if (!product) throw notFound("Product not found", { code: "PRODUCT_NOT_FOUND" });
+  return product;
+}
 
-    if (!product) {
-        throw new Error("Product not found");
-    }
-
-    return product;
+async function assertNameAvailable(name, excludeId = null) {
+  if (await productModel.findByName(name, excludeId)) {
+    throw conflict("A product with this name already exists", {
+      code: "PRODUCT_NAME_TAKEN",
+    });
+  }
 }
 
 async function createProduct(data) {
-    validateProduct(data);
-
-    return await productModel.createProduct(data);
+  const productData = normalizeProduct(data);
+  await assertNameAvailable(productData.name);
+  return productModel.createProduct(productData);
 }
 
 async function updateProduct(id, data) {
-    validateProduct(data);
-
-    const existingProduct = await productModel.getProductById(id);
-
-    if (!existingProduct) {
-        throw new Error("Product not found");
-    }
-
-    return await productModel.updateProduct(id, data);
+  await getProduct(id);
+  const productData = normalizeProduct(data);
+  await assertNameAvailable(productData.name, id);
+  return productModel.updateProduct(id, productData);
 }
 
 async function deleteProduct(id) {
-    const existingProduct = await productModel.getProductById(id);
-
-    if (!existingProduct) {
-        throw new Error("Product not found");
-    }
-
-    return await productModel.deactivateProduct(id);
+  const product = await getProduct(id);
+  if (!product.is_active) throw conflict("Product is already inactive");
+  return productModel.deactivateProduct(id);
 }
 
 module.exports = {
-    getProducts,
-    getProduct,
-    createProduct,
-    updateProduct,
-    deleteProduct
+  getProducts,
+  getProduct,
+  createProduct,
+  updateProduct,
+  deleteProduct,
 };

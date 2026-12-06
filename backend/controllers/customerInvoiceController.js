@@ -10,31 +10,24 @@ function parseId(value, label) {
   }
   return id;
 }
-function writeError(res, error) {
-  res
-    .status(error.statusCode || (error.code === "23505" ? 409 : 400))
-    .json({
-      message:
-        error.code === "23505"
-          ? "Invoice number or sales order relationship already exists"
-          : error.message,
-    });
+function writeError(next, error) {
+  next(error);
 }
-async function list(req, res) {
+async function list(req, res, next) {
   try {
     res.json(await service.getInvoices(req.user.role === "contact" ? req.user.contact_id : null));
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
-async function get(req, res) {
+async function get(req, res, next) {
   try {
     res.json(await service.getInvoice(parseId(req.params.id, "invoice"), req.user.role === "contact" ? req.user.contact_id : null));
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
-async function downloadPdf(req, res) {
+async function downloadPdf(req, res, next) {
   try {
     const invoiceId = parseId(req.params.id, "invoice");
     const [invoice, lines] = await Promise.all([
@@ -57,43 +50,43 @@ async function downloadPdf(req, res) {
       grandTotal: invoice.grand_total,
     });
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
-async function create(req, res) {
+async function create(req, res, next) {
   try {
     res.status(201).json(await service.createInvoice(req.body, req.user.id));
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
-async function update(req, res) {
+async function update(req, res, next) {
   try {
     res.json(
       await service.updateInvoice(parseId(req.params.id, "invoice"), req.body, req.user.id),
     );
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
-async function remove(req, res) {
+async function remove(req, res, next) {
   try {
     res.json({
       message: "Customer invoice deleted successfully",
       invoice: await service.deleteInvoice(parseId(req.params.id, "invoice")),
     });
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
-async function listLines(req, res) {
+async function listLines(req, res, next) {
   try {
     res.json(await service.getLines(parseId(req.params.invoiceId, "invoice"), req.user.role === "contact" ? req.user.contact_id : null));
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
-async function getLine(req, res) {
+async function getLine(req, res, next) {
   try {
     res.json(
       await service.getLine(
@@ -103,10 +96,10 @@ async function getLine(req, res) {
       ),
     );
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
-async function createLine(req, res) {
+async function createLine(req, res, next) {
   try {
     res
       .status(201)
@@ -117,10 +110,10 @@ async function createLine(req, res) {
         ),
       );
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
-async function updateLine(req, res) {
+async function updateLine(req, res, next) {
   try {
     res.json(
       await service.updateLine(
@@ -130,10 +123,10 @@ async function updateLine(req, res) {
       ),
     );
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
-async function removeLine(req, res) {
+async function removeLine(req, res, next) {
   try {
     res.json({
       message: "Invoice line deleted successfully",
@@ -143,7 +136,7 @@ async function removeLine(req, res) {
       ),
     });
   } catch (error) {
-    writeError(res, error);
+    writeError(next, error);
   }
 }
 module.exports = {

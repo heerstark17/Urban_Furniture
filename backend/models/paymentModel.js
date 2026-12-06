@@ -99,7 +99,7 @@ async function getBillForUpdate(id, db) {
   ).rows[0];
 }
 
-async function getPostedTotalForInvoice(invoiceId, excludePaymentId, db) {
+async function getPostedTotalForInvoice(invoiceId, excludePaymentId, db = pool) {
   return (
     await db.query(
       `SELECT COALESCE(SUM(amount), 0)::NUMERIC(14,2) AS paid_total
@@ -111,7 +111,7 @@ async function getPostedTotalForInvoice(invoiceId, excludePaymentId, db) {
   ).rows[0].paid_total;
 }
 
-async function getPostedTotalForBill(billId, excludePaymentId, db) {
+async function getPostedTotalForBill(billId, excludePaymentId, db = pool) {
   return (
     await db.query(
       `SELECT COALESCE(SUM(amount), 0)::NUMERIC(14,2) AS paid_total

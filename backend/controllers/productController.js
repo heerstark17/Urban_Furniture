@@ -4,25 +4,25 @@ function parseId(id) {
     const parsedId = Number(id);
 
     if (!Number.isInteger(parsedId) || parsedId <= 0) {
-        throw new Error("Invalid product ID");
+        const error = new Error("Invalid product ID");
+        error.statusCode = 400;
+        throw error;
     }
 
     return parsedId;
 }
 
-async function getProducts(req, res) {
+async function getProducts(req, res, next) {
     try {
         const products = await productService.getProducts();
 
         res.status(200).json(products);
     } catch (error) {
-        res.status(500).json({
-            message: error.message
-        });
+        next(error);
     }
 }
 
-async function getProduct(req, res) {
+async function getProduct(req, res, next) {
     try {
         const id = parseId(req.params.id);
 
@@ -30,34 +30,21 @@ async function getProduct(req, res) {
 
         res.status(200).json(product);
     } catch (error) {
-        if (
-            error.message === "Invalid product ID" ||
-            error.message === "Product not found"
-        ) {
-            return res.status(400).json({
-                message: error.message
-            });
-        }
-
-        res.status(500).json({
-            message: error.message
-        });
+        next(error);
     }
 }
 
-async function createProduct(req, res) {
+async function createProduct(req, res, next) {
     try {
         const product = await productService.createProduct(req.body);
 
         res.status(201).json(product);
     } catch (error) {
-        res.status(400).json({
-            message: error.message
-        });
+        next(error);
     }
 }
 
-async function updateProduct(req, res) {
+async function updateProduct(req, res, next) {
     try {
         const id = parseId(req.params.id);
 
@@ -68,22 +55,11 @@ async function updateProduct(req, res) {
 
         res.status(200).json(product);
     } catch (error) {
-        if (
-            error.message === "Invalid product ID" ||
-            error.message === "Product not found"
-        ) {
-            return res.status(400).json({
-                message: error.message
-            });
-        }
-
-        res.status(400).json({
-            message: error.message
-        });
+        next(error);
     }
 }
 
-async function deleteProduct(req, res) {
+async function deleteProduct(req, res, next) {
     try {
         const id = parseId(req.params.id);
 
@@ -94,18 +70,7 @@ async function deleteProduct(req, res) {
             product
         });
     } catch (error) {
-        if (
-            error.message === "Invalid product ID" ||
-            error.message === "Product not found"
-        ) {
-            return res.status(400).json({
-                message: error.message
-            });
-        }
-
-        res.status(500).json({
-            message: error.message
-        });
+        next(error);
     }
 }
 

@@ -1,58 +1,47 @@
 const service = require("../services/analyticAccountService");
 function parseId(value) {
   const id = Number(value);
-  if (!Number.isInteger(id) || id <= 0)
-    throw new Error("Invalid analytic account ID");
+  if (!Number.isInteger(id) || id <= 0) {
+    const error = new Error("Invalid analytic account ID");
+    error.statusCode = 400;
+    throw error;
+  }
   return id;
 }
 function status(error) {
   return error.message === "Analytic account not found" ? 404 : 400;
 }
-async function list(req, res) {
+async function list(req, res, next) {
   try {
     res.json(await service.getAnalyticAccounts());
   } catch (error) {
-    res.status(500).json({ message: "Unable to retrieve analytic accounts" });
+    next(error);
   }
 }
-async function get(req, res) {
+async function get(req, res, next) {
   try {
     res.json(await service.getAnalyticAccount(parseId(req.params.id)));
   } catch (error) {
-    res.status(status(error)).json({ message: error.message });
+    next(error);
   }
 }
-async function create(req, res) {
+async function create(req, res, next) {
   try {
     res.status(201).json(await service.createAnalyticAccount(req.body));
   } catch (error) {
-    res
-      .status(error.code === "23505" ? 409 : 400)
-      .json({
-        message:
-          error.code === "23505"
-            ? "Analytic account name already exists"
-            : error.message,
-      });
+    next(error);
   }
 }
-async function update(req, res) {
+async function update(req, res, next) {
   try {
     res.json(
       await service.updateAnalyticAccount(parseId(req.params.id), req.body),
     );
   } catch (error) {
-    res
-      .status(error.code === "23505" ? 409 : status(error))
-      .json({
-        message:
-          error.code === "23505"
-            ? "Analytic account name already exists"
-            : error.message,
-      });
+    next(error);
   }
 }
-async function remove(req, res) {
+async function remove(req, res, next) {
   try {
     res.json({
       message: "Analytic account deactivated successfully",
@@ -61,7 +50,7 @@ async function remove(req, res) {
       ),
     });
   } catch (error) {
-    res.status(status(error)).json({ message: error.message });
+    next(error);
   }
 }
 module.exports = { list, get, create, update, remove };

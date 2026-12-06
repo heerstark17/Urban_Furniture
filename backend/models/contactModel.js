@@ -44,6 +44,19 @@ async function getContactById(id) {
     return result.rows[0];
 }
 
+async function findByEmail(email, excludeId = null) {
+    const result = await pool.query(
+        `SELECT id, email FROM contacts
+         WHERE LOWER(email) = LOWER($1)
+           AND is_active = true
+           AND ($2::BIGINT IS NULL OR id <> $2)
+         LIMIT 1`,
+        [email, excludeId],
+    );
+
+    return result.rows[0];
+}
+
 async function createContact(data) {
     const result = await pool.query(`
         INSERT INTO contacts (
@@ -151,6 +164,7 @@ async function deactivateContact(id) {
 module.exports = {
     getAllContacts,
     getContactById,
+    findByEmail,
     createContact,
     updateContact,
     deactivateContact

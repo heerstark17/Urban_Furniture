@@ -40,6 +40,19 @@ async function getProductById(id) {
     return result.rows[0];
 }
 
+async function findByName(name, excludeId = null) {
+    const result = await pool.query(
+        `SELECT id, name FROM products
+         WHERE LOWER(name) = LOWER($1)
+           AND is_active = true
+           AND ($2::BIGINT IS NULL OR id <> $2)
+         LIMIT 1`,
+        [name, excludeId],
+    );
+
+    return result.rows[0];
+}
+
 async function createProduct(data) {
     const result = await pool.query(`
         INSERT INTO products (
@@ -133,6 +146,7 @@ async function deactivateProduct(id) {
 module.exports = {
     getAllProducts,
     getProductById,
+    findByName,
     createProduct,
     updateProduct,
     deactivateProduct

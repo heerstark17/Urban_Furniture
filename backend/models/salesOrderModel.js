@@ -1,33 +1,45 @@
 const { pool } = require("../config/db");
 
-const orderSelect = `SELECT so.*, c.name AS customer_name,
-    COALESCE(SUM(sol.line_subtotal), 0)::NUMERIC(14,2) AS subtotal,
+const orderSelect = `SELECT so.*, COALESCE(SUM(sol.line_subtotal), 0)::NUMERIC(14,2) AS subtotal,
     COALESCE(SUM(sol.tax_amount), 0)::NUMERIC(14,2) AS tax_total,
     COALESCE(SUM(sol.line_total), 0)::NUMERIC(14,2) AS grand_total,
-    COALESCE(SUM(sol.line_total), 0)::NUMERIC(14,2) AS total_amount
+    MAX(c.name) AS customer_name
     FROM sales_orders so
     LEFT JOIN contacts c ON c.id = so.customer_id
     LEFT JOIN sales_order_lines sol ON sol.sales_order_id = so.id`;
-const lineSelect = `SELECT sol.*, p.name AS product_name, t.name AS tax_name
-    FROM sales_order_lines sol JOIN products p ON p.id = sol.product_id
-    LEFT JOIN taxes t ON t.id = sol.tax_id`;
+
+const lineSelect = `SELECT sol.*, p.name AS product_name, t.name AS tax_name,
+    a.account_code, a.account_name, a.account_type
+    FROM sales_order_lines sol
+    JOIN products p ON p.id = sol.product_id
+    LEFT JOIN taxes t ON t.id = sol.tax_id
+    LEFT JOIN chart_of_accounts a ON a.id = sol.account_id`;
 
 async function getAll(contactId = null) {
   return (await pool.query(
-    `${orderSelect} ${contactId ? "WHERE so.customer_id = $1" : ""} GROUP BY so.id, c.name ORDER BY so.id DESC`,
+    `${orderSelect} ${contactId ? "WHERE so.customer_id = $1" : ""} GROUP BY so.id ORDER BY so.id DESC`,
     contactId ? [contactId] : [],
   )).rows;
 }
+
 async function getById(id, db = pool) {
   return (
-    await db.query(`${orderSelect} WHERE so.id = $1 GROUP BY so.id, c.name`, [id])
+    await db.query(`${orderSelect} WHERE so.id = $1 GROUP BY so.id`, [id])
   ).rows[0];
 }
+
 async function getByIdForContact(id, contactId) {
   return (
-    await pool.query(`${orderSelect} WHERE so.id = $1 AND so.customer_id = $2 GROUP BY so.id, c.name`, [id, contactId])
+    await pool.query(`${orderSelect} WHERE so.id = $1 AND so.customer_id = $2 GROUP BY so.id`, [id, contactId])
   ).rows[0];
 }
+
+async function getForUpdate(id, db = pool) {
+  return (
+    await db.query("SELECT * FROM sales_orders WHERE id = $1 FOR UPDATE", [id])
+  ).rows[0];
+}
+
 async function create(data) {
   return (
     await pool.query(
@@ -43,6 +55,7 @@ async function create(data) {
     )
   ).rows[0];
 }
+
 async function update(id, data) {
   return (
     await pool.query(
@@ -59,19 +72,22 @@ async function update(id, data) {
     )
   ).rows[0];
 }
+
 async function remove(id) {
   return (
     await pool.query("DELETE FROM sales_orders WHERE id = $1 RETURNING *", [id])
   ).rows[0];
 }
+
 async function getLines(orderId) {
   return (
     await pool.query(
-      `${lineSelect} WHERE sol.sales_order_id = $1 ORDER BY sol.id DESC`,
+      `${lineSelect} WHERE sol.sales_order_id = $1 ORDER BY sol.id ASC`,
       [orderId],
     )
   ).rows;
 }
+
 async function getLine(orderId, id) {
   return (
     await pool.query(
@@ -80,6 +96,7 @@ async function getLine(orderId, id) {
     )
   ).rows[0];
 }
+
 async function createLine(orderId, data) {
   return (
     await pool.query(
@@ -97,6 +114,7 @@ async function createLine(orderId, data) {
     )
   ).rows[0];
 }
+
 async function updateLine(orderId, id, data) {
   return (
     await pool.query(
@@ -115,6 +133,7 @@ async function updateLine(orderId, id, data) {
     )
   ).rows[0];
 }
+
 async function removeLine(orderId, id) {
   return (
     await pool.query(
@@ -123,6 +142,7 @@ async function removeLine(orderId, id) {
     )
   ).rows[0];
 }
+
 async function activeCustomer(id) {
   return (
     await pool.query(
@@ -131,6 +151,7 @@ async function activeCustomer(id) {
     )
   ).rows[0];
 }
+
 async function activeProduct(id) {
   return (
     await pool.query(
@@ -139,6 +160,7 @@ async function activeProduct(id) {
     )
   ).rows[0];
 }
+
 async function activeTax(id) {
   return (
     await pool.query(
@@ -147,6 +169,7 @@ async function activeTax(id) {
     )
   ).rows[0];
 }
+
 async function activeAnalytic(id) {
   return (
     await pool.query(
@@ -155,14 +178,16 @@ async function activeAnalytic(id) {
     )
   ).rows[0];
 }
+
 async function activeAccount(id) {
   return (
     await pool.query(
-      "SELECT id FROM chart_of_accounts WHERE id = $1 AND is_active = true",
+      "SELECT id, account_type FROM chart_of_accounts WHERE id = $1 AND is_active = true",
       [id],
     )
   ).rows[0];
 }
+
 async function activeUser(id) {
   return (
     await pool.query(
@@ -171,10 +196,12 @@ async function activeUser(id) {
     )
   ).rows[0];
 }
+
 module.exports = {
   getAll,
   getById,
   getByIdForContact,
+  getForUpdate,
   create,
   update,
   remove,

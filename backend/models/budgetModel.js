@@ -1,15 +1,24 @@
 const { pool } = require("../config/db");
 
+const budgetSelect = `SELECT b.*, u.full_name AS responsible_user_name,
+    c.full_name AS created_by_name, rb.budget_name AS revised_from_name
+    FROM budgets b
+    LEFT JOIN users u ON u.id = b.responsible_user_id
+    LEFT JOIN users c ON c.id = b.created_by
+    LEFT JOIN budgets rb ON rb.id = b.revised_from_id`;
+
 async function getAll() {
-  return (await pool.query("SELECT * FROM budgets ORDER BY id DESC")).rows;
+  return (await pool.query(`${budgetSelect} ORDER BY b.id DESC`)).rows;
 }
+
 async function getById(id) {
-  return (await pool.query("SELECT * FROM budgets WHERE id = $1", [id]))
-    .rows[0];
+  return (await pool.query(`${budgetSelect} WHERE b.id = $1`, [id])).rows[0];
 }
+
 async function userExists(id) {
-  return (await pool.query("SELECT id FROM users WHERE id = $1", [id])).rows[0];
+  return (await pool.query("SELECT id FROM users WHERE id = $1 AND is_active = true", [id])).rows[0];
 }
+
 async function create(data) {
   const result = await pool.query(
     `INSERT INTO budgets
@@ -27,6 +36,7 @@ async function create(data) {
   );
   return result.rows[0];
 }
+
 async function update(id, data) {
   const result = await pool.query(
     `UPDATE budgets SET budget_name = $1, start_date = $2,
@@ -45,9 +55,9 @@ async function update(id, data) {
   );
   return result.rows[0];
 }
+
 async function remove(id) {
-  return (
-    await pool.query("DELETE FROM budgets WHERE id = $1 RETURNING *", [id])
-  ).rows[0];
+  return (await pool.query("DELETE FROM budgets WHERE id = $1 RETURNING *", [id])).rows[0];
 }
+
 module.exports = { getAll, getById, userExists, create, update, remove };

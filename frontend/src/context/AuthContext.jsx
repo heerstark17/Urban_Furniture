@@ -1,76 +1,87 @@
-import { createContext, useContext, useState, useEffect } from "react";
-import api from "../api/axios";
+import { useEffect, useState } from 'react'
+import { AuthContext } from './useAuth'
+import api from '../api/client'
 
-const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    try {
-      const savedUser = localStorage.getItem("user");
-      return savedUser ? JSON.parse(savedUser) : null;
-    } catch {
-      return null;
-    }
-  });
-  const [token, setToken] = useState(() => localStorage.getItem("token") || null);
-  const [loading, setLoading] = useState(true);
+  const [token, setToken] = useState(null)
+  const [user, setUser] = useState(null)
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const savedToken = localStorage.getItem("token");
-    const savedUser = localStorage.getItem("user");
-    if (savedToken && savedUser) {
+    let active = true
+    const stored = localStorage.getItem('authToken')
+
+    if (!stored) {
+      setLoading(false)
+      return undefined
+    }
+
+    setToken(stored)
+    api.defaults.headers.common.Authorization = `Bearer ${stored}`
+
+    const storedUser = localStorage.getItem('authUser')
+    if (storedUser) {
       try {
-        setToken(savedToken);
-        setUser(JSON.parse(savedUser));
+        setUser(JSON.parse(storedUser))
       } catch {
-        localStorage.removeItem("token");
-        localStorage.removeItem("user");
+        localStorage.removeItem('authUser')
       }
     }
-    setLoading(false);
-  }, []);
 
-  const login = async (emailOrLoginId, password) => {
-    const response = await api.post("/auth/login", {
-      email: emailOrLoginId,
-      password,
-    });
-    const { token: receivedToken, user: receivedUser } = response.data;
-    localStorage.setItem("token", receivedToken);
-    localStorage.setItem("user", JSON.stringify(receivedUser));
-    setToken(receivedToken);
-    setUser(receivedUser);
-    return receivedUser;
-  };
+    api
+      .get('/auth/me')
+      .then((response) => {
+        const freshUser = response.data?.user || response.data?.data?.user
+        if (active && freshUser) {
+          setUser(freshUser)
+          localStorage.setItem('authUser', JSON.stringify(freshUser))
+        }
+      })
+      .catch(() => {
+        if (!active) return
+        setToken(null)
+        setUser(null)
+        localStorage.removeItem('authToken')
+        localStorage.removeItem('authUser')
+        delete api.defaults.headers.common.Authorization
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const login = async (email, password) => {
+    const res = await api.post('/auth/login', { email, password })
+    const newToken = res.data?.token || res.data?.data?.token
+    const newUser = res.data?.user || res.data?.data?.user
+    if (newToken) {
+      setToken(newToken)
+      localStorage.setItem('authToken', newToken)
+      api.defaults.headers.common.Authorization = `Bearer ${newToken}`
+    }
+    if (newUser) {
+      setUser(newUser)
+      localStorage.setItem('authUser', JSON.stringify(newUser))
+    }
+    return { token: newToken, user: newUser }
+  }
 
   const logout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    setToken(null);
-    setUser(null);
-  };
-
-  const value = {
-    user,
-    token,
-    loading,
-    isAuthenticated: Boolean(token && user),
-    isAdmin: user?.role === "admin",
-    isAccountant: user?.role === "accountant",
-    isContact: user?.role === "contact",
-    canManageMasterData: user?.role === "admin" || user?.role === "accountant",
-    canViewAccounting: user?.role === "admin" || user?.role === "accountant",
-    login,
-    logout,
-  };
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth() {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuth must be used within an AuthProvider");
+    setToken(null)
+    setUser(null)
+    localStorage.removeItem('authToken')
+    localStorage.removeItem('authUser')
+    delete api.defaults.headers.common.Authorization
   }
-  return context;
+
+  return (
+    <AuthContext.Provider value={{ token, user, loading, login, logout }}>
+      {children}
+    </AuthContext.Provider>
+  )
 }

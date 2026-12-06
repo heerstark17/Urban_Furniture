@@ -5,26 +5,26 @@ function parseId(id) {
     const parsedId = Number(id);
 
     if (!Number.isInteger(parsedId) || parsedId <= 0) {
-        throw new Error("Invalid account ID");
+        const error = new Error("Invalid account ID");
+        error.statusCode = 400;
+        throw error;
     }
 
     return parsedId;
 }
 
-async function getAccounts(req, res) {
+async function getAccounts(req, res, next) {
     try {
         const accounts =
             await chartOfAccountService.getAccounts();
 
         res.status(200).json(accounts);
     } catch (error) {
-        res.status(500).json({
-            message: error.message
-        });
+        next(error);
     }
 }
 
-async function getAccount(req, res) {
+async function getAccount(req, res, next) {
     try {
         const id = parseId(req.params.id);
 
@@ -33,35 +33,22 @@ async function getAccount(req, res) {
 
         res.status(200).json(account);
     } catch (error) {
-        if (
-            error.message === "Invalid account ID" ||
-            error.message === "Account not found"
-        ) {
-            return res.status(400).json({
-                message: error.message
-            });
-        }
-
-        res.status(500).json({
-            message: error.message
-        });
+        next(error);
     }
 }
 
-async function createAccount(req, res) {
+async function createAccount(req, res, next) {
     try {
         const account =
             await chartOfAccountService.createAccount(req.body);
 
         res.status(201).json(account);
     } catch (error) {
-        res.status(400).json({
-            message: error.message
-        });
+        next(error);
     }
 }
 
-async function updateAccount(req, res) {
+async function updateAccount(req, res, next) {
     try {
         const id = parseId(req.params.id);
 
@@ -73,22 +60,11 @@ async function updateAccount(req, res) {
 
         res.status(200).json(account);
     } catch (error) {
-        if (
-            error.message === "Invalid account ID" ||
-            error.message === "Account not found"
-        ) {
-            return res.status(400).json({
-                message: error.message
-            });
-        }
-
-        res.status(400).json({
-            message: error.message
-        });
+        next(error);
     }
 }
 
-async function deleteAccount(req, res) {
+async function deleteAccount(req, res, next) {
     try {
         const id = parseId(req.params.id);
 
@@ -100,18 +76,7 @@ async function deleteAccount(req, res) {
             account
         });
     } catch (error) {
-        if (
-            error.message === "Invalid account ID" ||
-            error.message === "Account not found"
-        ) {
-            return res.status(400).json({
-                message: error.message
-            });
-        }
-
-        res.status(500).json({
-            message: error.message
-        });
+        next(error);
     }
 }
 
