@@ -7,8 +7,8 @@ Urban Furniture is a double-entry accounting app built for the Odoo Hackathon. S
 Use Git, Node.js 24 with npm, and PostgreSQL 16. These are the versions used for the fresh checkout checks. Docker is optional if PostgreSQL is already available.
 
 ```bash
-git clone https://github.com/heerstark17/Odoo_final_round_UrbanFurniture.git
-cd Odoo_final_round_UrbanFurniture
+git clone https://github.com/heerstark17/Urban_Furniture.git
+cd Urban_Furniture
 ```
 
 If you need a local database, start PostgreSQL with Docker:
