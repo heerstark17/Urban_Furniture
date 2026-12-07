@@ -1,6 +1,6 @@
 # Urban Furniture Accounting
 
-Urban Furniture is a double-entry accounting app built for the Odoo Hackathon. Staff manage sales, purchasing, payments, journals, and budgets. Customers and vendors use a portal to view their own documents, download PDFs, and record payments.
+Urban Furniture is a double-entry accounting app. Staff manage sales, purchasing, payments, journals, and budgets. Customers and vendors use a portal to view their own documents, download PDFs, and record payments.
 
 ## Run locally
 
